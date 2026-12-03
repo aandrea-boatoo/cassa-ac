@@ -10,6 +10,7 @@ import EducatoreView from './components/EducatoreView';
 import MovimentiTable from './components/MovimentiTable';
 import MovimentoModal from './components/MovimentoModal';
 import GirocontoModal from './components/GirocontoModal';
+import RimborsiTable from './components/RimborsiTable';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -23,6 +24,7 @@ export default function App() {
 
   const [showModal, setShowModal] = useState(false);
   const [showGiroconto, setShowGiroconto] = useState(false);
+  const [listaProfili, setListaProfili] = useState([]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -60,14 +62,15 @@ export default function App() {
       if (profErr) throw profErr;
       setProfilo(profData);
 
-      const [resGruppi, resMovimenti] = await Promise.all([
+      const [resGruppi, resMovimenti, resProfili] = await Promise.all([
         supabase.from('gruppi').select('*').order('nome', { ascending: true }),
         supabase.from('movimenti').select('*').order('data', { ascending: false }),
+        supabase.from('profili').select('id, nome, email'),
       ]);
 
       if (resGruppi.error) throw resGruppi.error;
       if (resMovimenti.error) throw resMovimenti.error;
-
+      if (!resProfili.error) setListaProfili(resProfili.data || []);
       const gruppiFormattati = resGruppi.data
         .map((g) => ({
           id: g.id,
@@ -88,6 +91,8 @@ export default function App() {
         gruppoId: m.gruppo_id,
         stato: m.stato,
         autoreNome: m.autore_nome,
+        rimborsoA: m.rimborso_a,
+        rimborsato: m.rimborsato,
       }));
 
       setGruppi(gruppiFormattati);
@@ -222,6 +227,13 @@ export default function App() {
                 <EducatoreView gruppo={gruppoAttivo} setGruppi={setGruppi} />
               )}
 
+              <RimborsiTable
+                movimenti={movimenti}
+                setMovimenti={setMovimenti}
+                gruppi={gruppi}
+                ruoloAttivo={ruoloAttivo}
+              />
+
               <MovimentiTable
                 movimenti={movimenti}
                 setMovimenti={setMovimenti}
@@ -240,6 +252,7 @@ export default function App() {
         gruppi={gruppi}
         ruoloAttivo={ruoloAttivo}
         profilo={profilo}
+        listaProfili={listaProfili}
       />
 
       <GirocontoModal

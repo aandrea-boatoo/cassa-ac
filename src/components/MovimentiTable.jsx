@@ -118,11 +118,23 @@ export default function MovimentiTable({
 
                                     <td className="fw-medium">
                                         <div>{m.descrizione}</div>
-                                        {m.autoreNome && (
-                                            <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
-                                                Inserito da: {m.autoreNome}
-                                            </div>
-                                        )}
+                                        <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
+                                            {m.autoreNome && (
+                                                <span className="text-muted small" style={{ fontSize: '0.75rem' }}>
+                                                    Inserito da: {m.autoreNome}
+                                                </span>
+                                            )}
+                                            {m.rimborsoA && !m.rimborsato && (
+                                                <Badge bg="warning" text="dark" style={{ fontSize: '0.7rem' }}>
+                                                    Da rimborsare a: {m.rimborsoA}
+                                                </Badge>
+                                            )}
+                                            {m.rimborsoA && m.rimborsato && (
+                                                <Badge bg="light" text="muted" className="border" style={{ fontSize: '0.7rem' }}>
+                                                    Rimborsato a: {m.rimborsoA}
+                                                </Badge>
+                                            )}
+                                        </div>
                                     </td>
 
                                     <td>

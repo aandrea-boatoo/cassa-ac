@@ -9,6 +9,7 @@ export default function MovimentoModal({
     gruppi,
     ruoloAttivo,
     profilo,
+    listaProfili = [],
 }) {
     const [tipo, setTipo] = useState('uscita');
     const [stato, setStato] = useState('effettivo');
@@ -17,6 +18,9 @@ export default function MovimentoModal({
     const [importo, setImporto] = useState('');
     const [categoria, setCategoria] = useState('Materiale attività');
     const [data, setData] = useState(new Date().toISOString().split('T')[0]);
+
+    const [daRimborsare, setDaRimborsare] = useState(false);
+    const [rimborsoA, setRimborsoA] = useState('');
     const [salvataggio, setSalvataggio] = useState(false);
 
     useEffect(() => {
@@ -25,11 +29,17 @@ export default function MovimentoModal({
         } else {
             setGruppoId('generale');
         }
-    }, [ruoloAttivo, show]);
+        setRimborsoA(profilo?.nome || '');
+    }, [ruoloAttivo, profilo, show]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!descrizione.trim() || !importo || Number(importo) <= 0) return;
+
+        const mostraRimborso = tipo === 'uscita' && stato === 'effettivo' && daRimborsare;
+        const beneficiario = mostraRimborso ? rimborsoA.trim() : null;
+
+        if (mostraRimborso && !beneficiario) return;
 
         setSalvataggio(true);
         const { data: inserito, error } = await supabase
@@ -44,6 +54,8 @@ export default function MovimentoModal({
                     gruppo_id: gruppoId,
                     stato,
                     autore_nome: profilo?.nome || profilo?.email,
+                    rimborso_a: beneficiario,
+                    rimborsato: false,
                 },
             ])
             .select()
@@ -67,6 +79,8 @@ export default function MovimentoModal({
                 gruppoId: inserito.gruppo_id,
                 stato: inserito.stato,
                 autoreNome: inserito.autore_nome,
+                rimborsoA: inserito.rimborso_a,
+                rimborsato: inserito.rimborsato,
             },
             ...prev,
         ]);
@@ -74,6 +88,7 @@ export default function MovimentoModal({
         setDescrizione('');
         setImporto('');
         setStato('effettivo');
+        setDaRimborsare(false);
         onHide();
     };
 
@@ -152,6 +167,7 @@ export default function MovimentoModal({
                             <Form.Label className="small fw-semibold">Importo (€)</Form.Label>
                             <Form.Control
                                 type="number"
+                                inputMode="decimal"
                                 step="0.01"
                                 min="0.01"
                                 placeholder="0.00"
@@ -183,7 +199,7 @@ export default function MovimentoModal({
                         </Form.Select>
                     </Form.Group>
 
-                    <Form.Group className="mb-2">
+                    <Form.Group className="mb-3">
                         <Form.Label className="small fw-semibold">Descrizione / Causale</Form.Label>
                         <Form.Control
                             type="text"
@@ -193,6 +209,42 @@ export default function MovimentoModal({
                             onChange={(e) => setDescrizione(e.target.value)}
                         />
                     </Form.Group>
+
+                    {tipo === 'uscita' && stato === 'effettivo' && (
+                        <div className="p-3 bg-light rounded border">
+                            <Form.Check
+                                type="switch"
+                                id="switch-rimborso"
+                                label="Anticipato da una persona (da rimborsare)"
+                                className="fw-semibold small"
+                                checked={daRimborsare}
+                                onChange={(e) => setDaRimborsare(e.target.checked)}
+                            />
+
+                            {daRimborsare && (
+                                <Form.Group className="mt-2">
+                                    <Form.Label className="small text-muted mb-1">
+                                        Chi ha anticipato i soldi? (scegli o scrivi il nome)
+                                    </Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        list="lista-profili-rimborso"
+                                        placeholder="Es. Marco Rossi"
+                                        required={daRimborsare}
+                                        value={rimborsoA}
+                                        onChange={(e) => setRimborsoA(e.target.value)}
+                                    />
+                                    <datalist id="lista-profili-rimborso">
+                                        {listaProfili
+                                            .filter((p) => p.nome)
+                                            .map((p) => (
+                                                <option key={p.id} value={p.nome} />
+                                            ))}
+                                    </datalist>
+                                </Form.Group>
+                            )}
+                        </div>
+                    )}
                 </Modal.Body>
 
                 <Modal.Footer>
