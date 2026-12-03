@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Container, Button, Spinner, Alert } from 'react-bootstrap';
-import { PlusCircle, ArrowRightLeft } from 'lucide-react';
+import { PlusCircle, ArrowRightLeft, Plus } from 'lucide-react';
 import { supabase } from './lib/supabaseClient';
 
 import LoginView from './components/LoginView';
@@ -167,7 +167,7 @@ export default function App() {
     <div className="bg-light min-vh-100 pb-5">
       <NavbarTop profilo={profilo} />
 
-      <Container>
+      <Container className='pb-5 mb-4'>
         {errore && <Alert variant="danger">{errore}</Alert>}
 
         {profilo && profilo.ruolo === 'educatore' && !profilo.gruppo_id && (
@@ -245,6 +245,22 @@ export default function App() {
           )
         )}
       </Container>
+
+      <Button
+        variant="primary"
+        onClick={() => setShowModal(true)}
+        aria-label="Registra nuovo movimento"
+        className="d-md-none position-fixed rounded-circle shadow-lg d-flex align-items-center justify-content-center"
+        style={{
+          bottom: '22px',
+          right: '22px',
+          width: '58px',
+          height: '58px',
+          zIndex: 1030,
+        }}
+      >
+        <Plus size={28} />
+      </Button>
 
       <MovimentoModal
         show={showModal}

@@ -53,7 +53,7 @@ export default function RimborsiTable({
 
     const handleSegnaRimborsato = async (gruppoRimborso) => {
         const conferma = window.confirm(
-            `Confermi di aver restituito € ${gruppoRimborso.totale.toFixed(2)} a ${gruppoRimborso.persona}?`
+            `Confermi che € ${gruppoRimborso.totale.toFixed(2)} sono stati restituiti a ${gruppoRimborso.persona}?`
         );
         if (!conferma) return;
 
@@ -92,14 +92,14 @@ export default function RimborsiTable({
                 </Badge>
             </Card.Header>
 
-            <Table responsive hover className="mb-0 align-middle">
+            <Table responsive hover size="sm" className="mb-0 align-middle">
                 <thead className="table-light small text-uppercase">
                     <tr>
-                        <th>Persona da rimborsare</th>
-                        <th>Preleva da cassa</th>
+                        <th>Persona</th>
+                        {isAdmin && <th>Preleva da</th>}
                         <th className="d-none d-md-table-cell">Spese anticipate</th>
                         <th className="text-end">Totale</th>
-                        {isAdmin && <th className="text-end">Azione</th>}
+                        <th className="text-end">Azione</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -111,11 +111,13 @@ export default function RimborsiTable({
                             <tr key={r.chiave}>
                                 <td className="fw-bold">{r.persona}</td>
 
-                                <td>
-                                    <Badge bg="light" text="dark" className="border">
-                                        {nomeGruppo}
-                                    </Badge>
-                                </td>
+                                {isAdmin && (
+                                    <td>
+                                        <Badge bg="light" text="dark" className="border">
+                                            {nomeGruppo}
+                                        </Badge>
+                                    </td>
+                                )}
 
                                 <td className="d-none d-md-table-cell small text-muted">
                                     {r.dettagli.join(' • ')}
@@ -125,22 +127,20 @@ export default function RimborsiTable({
                                     € {r.totale.toFixed(2)}
                                 </td>
 
-                                {isAdmin && (
-                                    <td className="text-end text-nowrap">
-                                        <Button
-                                            size="sm"
-                                            variant="outline-success"
-                                            disabled={salvataggioKey === r.chiave}
-                                            onClick={() => handleSegnaRimborsato(r)}
-                                            className="d-inline-flex align-items-center gap-1"
-                                        >
-                                            <CheckCircle2 size={15} />
-                                            <span>
-                                                {salvataggioKey === r.chiave ? 'Salvataggio...' : 'Saldato'}
-                                            </span>
-                                        </Button>
-                                    </td>
-                                )}
+                                <td className="text-end text-nowrap">
+                                    <Button
+                                        size="sm"
+                                        variant="outline-success"
+                                        disabled={salvataggioKey === r.chiave}
+                                        onClick={() => handleSegnaRimborsato(r)}
+                                        className="d-inline-flex align-items-center gap-1"
+                                    >
+                                        <CheckCircle2 size={15} />
+                                        <span>
+                                            {salvataggioKey === r.chiave ? 'Salvataggio...' : 'Saldato'}
+                                        </span>
+                                    </Button>
+                                </td>
                             </tr>
                         );
                     })}

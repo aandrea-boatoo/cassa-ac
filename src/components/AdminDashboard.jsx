@@ -77,9 +77,9 @@ export default function AdminDashboard({ gruppiConStats }) {
                         <tr>
                             <th>Cassa / Gruppo</th>
                             <th className="text-end">Budget Iniziale</th>
-                            <th className="text-end text-success">+ Entrate</th>
-                            <th className="text-end text-danger">- Uscite</th>
-                            <th className="text-end fw-bold">Saldo Attuale</th>
+                            <th className="text-end text-success">Entrate</th>
+                            <th className="text-end text-danger">Uscite</th>
+                            <th className="text-end fw-bold">Saldo</th>
                             <th className="text-end text-warning">Preventivi</th>
                             <th className="text-end">Previsionale</th>
                         </tr>
@@ -90,19 +90,19 @@ export default function AdminDashboard({ gruppiConStats }) {
                                 <td className="fw-semibold">{g.nome}</td>
                                 <td className="text-end">€ {g.budgetIniziale.toFixed(2)}</td>
                                 <td className="text-end text-success">
-                                    + € {g.entrateEffettive.toFixed(2)}
+                                    €{g.entrateEffettive.toFixed(2)}
                                 </td>
                                 <td className="text-end text-danger">
-                                    - € {g.usciteEffettive.toFixed(2)}
+                                    €{g.usciteEffettive.toFixed(2)}
                                 </td>
                                 <td className="text-end fw-bold fs-6">
-                                    € {g.saldoAttuale.toFixed(2)}
+                                    €{g.saldoAttuale.toFixed(2)}
                                 </td>
                                 <td className="text-end text-warning">
-                                    € {g.preventiviUscita.toFixed(2)}
+                                    €{g.preventiviUscita.toFixed(2)}
                                 </td>
                                 <td className="text-end text-muted">
-                                    € {g.saldoPrevisionale.toFixed(2)}
+                                    €{g.saldoPrevisionale.toFixed(2)}
                                 </td>
                             </tr>
                         ))}
