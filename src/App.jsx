@@ -93,6 +93,7 @@ export default function App() {
         autoreNome: m.autore_nome,
         rimborsoA: m.rimborso_a,
         rimborsato: m.rimborsato,
+        scontrinoUrl: m.scontrino_url,
       }));
 
       setGruppi(gruppiFormattati);
