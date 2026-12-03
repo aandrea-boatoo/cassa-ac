@@ -6,18 +6,22 @@ export default function NavbarTop({ profilo }) {
     const handleLogout = async () => {
         await supabase.auth.signOut();
     };
+    const formattaUtente = (valore) => {
+        if (!valore) return '';
+        return valore.includes('@') ? valore.split('@')[0] : valore;
+    };
 
     return (
         <Navbar bg="primary" variant="dark" expand="lg" className="shadow-sm mb-4">
             <Container>
                 <Navbar.Brand className="d-flex align-items-center gap-2 fw-bold">
                     <Wallet size={24} />
-                    <span>Cassa AC Parrocchia</span>
+                    <span>Cassa AC UPArcella</span>
                 </Navbar.Brand>
 
                 <div className="d-flex align-items-center gap-3 ms-auto">
                     <span className="text-white small d-none d-sm-inline">
-                        {profilo?.nome || profilo?.email}
+                        {formattaUtente(profilo?.email)}
                     </span>
 
                     {profilo?.ruolo === 'admin' ? (

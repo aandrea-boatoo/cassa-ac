@@ -5,6 +5,12 @@ import { supabase } from '../lib/supabaseClient';
 
 const DOMINIO_DEFAULT = '@uparcella.com';
 
+// Estrae sempre e solo lo username (toglie @uparcella.com o qualsiasi dominio)
+const soloUsername = (valore) => {
+    if (!valore) return '';
+    return valore.includes('@') ? valore.split('@')[0] : valore;
+};
+
 export default function LoginView() {
     const [profiliDisponibili, setProfiliDisponibili] = useState([]);
     const [modalitaManuale, setModalitaManuale] = useState(false);
@@ -13,7 +19,6 @@ export default function LoginView() {
     const [errore, setErrore] = useState('');
     const [caricamento, setCaricamento] = useState(false);
 
-    // Carica i profili per il menu a tendina al caricamento della pagina
     useEffect(() => {
         const fetchProfiliLogin = async () => {
             const { data, error } = await supabase.rpc('get_login_profiles');
@@ -21,7 +26,6 @@ export default function LoginView() {
                 setProfiliDisponibili(data);
                 setIdentificativo(data[0].email);
             } else {
-                // Se non ci sono profili o c'è un problema di rete, passa subito al campo di testo
                 setModalitaManuale(true);
             }
         };
@@ -36,7 +40,7 @@ export default function LoginView() {
         let emailFinale = identificativo.trim().toLowerCase();
         if (!emailFinale || !password) return;
 
-        // Se l'utente ha scritto solo lo username senza '@', aggiunge @uparcella.com
+        // Dietro le quinte aggiunge @uparcella.com se l'utente ha inserito solo lo username
         if (!emailFinale.includes('@')) {
             emailFinale = `${emailFinale}${DOMINIO_DEFAULT}`;
         }
@@ -123,13 +127,14 @@ export default function LoginView() {
                                     }}
                                 >
                                     {profiliDisponibili.map((p) => {
-                                        const userShort = p.email.endsWith(DOMINIO_DEFAULT)
-                                            ? p.email.replace(DOMINIO_DEFAULT, '')
-                                            : p.email;
+                                        const userPulito = soloUsername(p.email);
+                                        const nomePulito = soloUsername(p.nome);
 
                                         return (
                                             <option key={p.email} value={p.email}>
-                                                {p.nome ? `${p.nome} (${userShort})` : userShort}
+                                                {nomePulito && nomePulito.toLowerCase() !== userPulito.toLowerCase()
+                                                    ? `${nomePulito} (${userPulito})`
+                                                    : userPulito}
                                             </option>
                                         );
                                     })}
@@ -146,16 +151,11 @@ export default function LoginView() {
                                         type="text"
                                         autoCapitalize="none"
                                         autoCorrect="off"
-                                        placeholder="Es. elementari"
+                                        placeholder="Nome utente (es. elementari)"
                                         required
                                         value={identificativo}
                                         onChange={(e) => setIdentificativo(e.target.value)}
                                     />
-                                    {!identificativo.includes('@') && (
-                                        <InputGroup.Text className="bg-light text-muted small">
-                                            {DOMINIO_DEFAULT}
-                                        </InputGroup.Text>
-                                    )}
                                 </InputGroup>
                             )}
                         </Form.Group>

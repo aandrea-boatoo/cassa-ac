@@ -175,7 +175,7 @@ export default function MovimentiTable({
                         <span className="fw-bold">Registro Movimenti & Preventivi</span>
 
                         {isAdmin && (
-                            <div className="d-flex w-md-25 align-items-center gap-2">
+                            <div className="d-flex col-12 col-md-3 align-items-center gap-2">
                                 <Button
                                     size="sm"
                                     variant={modalitaVerifica ? 'primary' : 'outline-secondary'}
@@ -404,12 +404,12 @@ export default function MovimentiTable({
                                                             className="text-muted small"
                                                             style={{ fontSize: '0.75rem' }}
                                                         >
-                                                            Inserito da: {m.autoreNome}
+                                                            Da: {m.autoreNome}
                                                         </span>
                                                     )}
                                                     {m.rimborsoA && !m.rimborsato && (
                                                         <Badge bg="warning" text="dark" style={{ fontSize: '0.7rem' }}>
-                                                            Da rimborsare a: {m.rimborsoA}
+                                                            Rimborso: {m.rimborsoA}
                                                         </Badge>
                                                     )}
                                                     {m.rimborsoA && m.rimborsato && (

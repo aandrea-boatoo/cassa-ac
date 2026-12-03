@@ -48,6 +48,10 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  const pulisciUtente = (valore) => {
+    if (!valore) return '';
+    return valore.includes('@') ? valore.split('@')[0] : valore;
+  }
   const caricaProfiloEDati = async (userId) => {
     setDataLoading(true);
     setErrore(null);
@@ -60,7 +64,13 @@ export default function App() {
         .single();
 
       if (profErr) throw profErr;
-      setProfilo(profData);
+      if (profData) {
+        setProfilo({
+          ...profData,
+          nome: pulisciUtente(profData.nome || profData.email),
+          email: pulisciUtente(profData.email),
+        });
+      }
 
       const [resGruppi, resMovimenti, resProfili] = await Promise.all([
         supabase.from('gruppi').select('*').order('nome', { ascending: true }),
@@ -70,7 +80,15 @@ export default function App() {
 
       if (resGruppi.error) throw resGruppi.error;
       if (resMovimenti.error) throw resMovimenti.error;
-      if (!resProfili.error) setListaProfili(resProfili.data || []);
+      if (!resProfili.error && resProfili.data) {
+        setListaProfili(
+          resProfili.data.map((p) => ({
+            ...p,
+            nome: pulisciUtente(p.nome || p.email),
+            email: pulisciUtente(p.email),
+          }))
+        );
+      }
       const gruppiFormattati = resGruppi.data
         .map((g) => ({
           id: g.id,
@@ -90,8 +108,8 @@ export default function App() {
         categoria: m.categoria,
         gruppoId: m.gruppo_id,
         stato: m.stato,
-        autoreNome: m.autore_nome,
-        rimborsoA: m.rimborso_a,
+        autoreNome: pulisciUtente(m.autore_nome),
+        rimborsoA: pulisciUtente(m.rimborso_a),
         rimborsato: m.rimborsato,
         scontrinoUrl: m.scontrino_url,
         verificato: Boolean(m.verificato),
