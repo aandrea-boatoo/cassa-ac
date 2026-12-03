@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Modal, Button, Form, Row, Col, ButtonGroup, ToggleButton } from 'react-bootstrap';
-import { Camera, X } from 'lucide-react';
+import { Camera, Image as ImageIcon, X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { compressImage } from '../lib/compressImage';
 
@@ -28,20 +28,39 @@ export default function MovimentoModal({
     const [anteprimaUrl, setAnteprimaUrl] = useState(null);
     const [salvataggio, setSalvataggio] = useState(false);
 
+    const cameraInputRef = useRef(null);
+    const galleryInputRef = useRef(null);
+
+    // Elenco nomi univoci e ordinati dei profili registrati
+    const nomiProfili = listaProfili
+        .map((p) => (p.nome || p.email || '').trim())
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b));
+
     useEffect(() => {
         if (ruoloAttivo !== 'admin') {
             setGruppoId(ruoloAttivo);
         } else {
             setGruppoId('generale');
         }
-        setRimborsoA(profilo?.nome || '');
-    }, [ruoloAttivo, profilo, show]);
+
+        const nomeDefault = (profilo?.nome || profilo?.email || '').trim();
+        if (nomeDefault && nomiProfili.includes(nomeDefault)) {
+            setRimborsoA(nomeDefault);
+        } else if (nomiProfili.length > 0) {
+            setRimborsoA(nomiProfili[0]);
+        } else {
+            setRimborsoA('');
+        }
+    }, [ruoloAttivo, profilo, listaProfili, show]);
 
     const handleSelezionaFile = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (anteprimaUrl) URL.revokeObjectURL(anteprimaUrl);
         setFileScontrino(file);
         setAnteprimaUrl(URL.createObjectURL(file));
+        e.target.value = '';
     };
 
     const handleRimuoviFile = () => {
@@ -261,19 +280,52 @@ export default function MovimentoModal({
 
                     {tipo === 'uscita' && stato === 'effettivo' && (
                         <>
-                            {/* Allegato foto scontrino o screenshot */}
+                            {/* Allegato foto scontrino (Fotocamera diretta o Galleria) */}
                             <Form.Group className="mb-3">
-                                <Form.Label className="small fw-semibold d-flex align-items-center gap-1">
-                                    <Camera size={15} className="text-primary" />
-                                    <span>Foto scontrino o screenshot acquisto (opzionale)</span>
+                                <Form.Label className="small fw-semibold">
+                                    Scontrino o screenshot acquisto (opzionale)
                                 </Form.Label>
 
+                                {/* Input nascosti per separare Fotocamera e Galleria */}
+                                <input
+                                    ref={cameraInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    capture="environment"
+                                    className="d-none"
+                                    onChange={handleSelezionaFile}
+                                />
+                                <input
+                                    ref={galleryInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    className="d-none"
+                                    onChange={handleSelezionaFile}
+                                />
+
                                 {!anteprimaUrl ? (
-                                    <Form.Control
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={handleSelezionaFile}
-                                    />
+                                    <div className="d-flex gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline-primary"
+                                            size="sm"
+                                            className="flex-fill d-flex align-items-center justify-content-center gap-2 py-2"
+                                            onClick={() => cameraInputRef.current?.click()}
+                                        >
+                                            <Camera size={16} />
+                                            <span>Scatta foto</span>
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline-secondary"
+                                            size="sm"
+                                            className="flex-fill d-flex align-items-center justify-content-center gap-2 py-2"
+                                            onClick={() => galleryInputRef.current?.click()}
+                                        >
+                                            <ImageIcon size={16} />
+                                            <span>Galleria / Screen</span>
+                                        </Button>
+                                    </div>
                                 ) : (
                                     <div className="position-relative d-inline-block border rounded p-1 bg-light">
                                         <img
@@ -282,6 +334,7 @@ export default function MovimentoModal({
                                             style={{ maxHeight: '140px', maxWidth: '100%', objectFit: 'contain' }}
                                         />
                                         <Button
+                                            type="button"
                                             size="sm"
                                             variant="danger"
                                             className="position-absolute top-0 end-0 m-1 p-1 lh-1"
@@ -294,7 +347,7 @@ export default function MovimentoModal({
                                 )}
                             </Form.Group>
 
-                            {/* Sezione rimborso */}
+                            {/* Sezione rimborso con menu a tendina rigido dei profili */}
                             <div className="p-3 bg-light rounded border">
                                 <Form.Check
                                     type="switch"
@@ -308,23 +361,23 @@ export default function MovimentoModal({
                                 {daRimborsare && (
                                     <Form.Group className="mt-2">
                                         <Form.Label className="small text-muted mb-1">
-                                            Chi ha anticipato i soldi? (scegli o scrivi il nome)
+                                            Seleziona il profilo da rimborsare
                                         </Form.Label>
-                                        <Form.Control
-                                            type="text"
-                                            list="lista-profili-rimborso"
-                                            placeholder="Es. Marco Rossi"
+                                        <Form.Select
                                             required={daRimborsare}
                                             value={rimborsoA}
                                             onChange={(e) => setRimborsoA(e.target.value)}
-                                        />
-                                        <datalist id="lista-profili-rimborso">
-                                            {listaProfili
-                                                .filter((p) => p.nome)
-                                                .map((p) => (
-                                                    <option key={p.id} value={p.nome} />
-                                                ))}
-                                        </datalist>
+                                        >
+                                            {nomiProfili.length === 0 ? (
+                                                <option value="">Nessun profilo disponibile</option>
+                                            ) : (
+                                                nomiProfili.map((nome) => (
+                                                    <option key={nome} value={nome}>
+                                                        {nome}
+                                                    </option>
+                                                ))
+                                            )}
+                                        </Form.Select>
                                     </Form.Group>
                                 )}
                             </div>
