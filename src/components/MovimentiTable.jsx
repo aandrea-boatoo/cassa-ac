@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { Card, Table, Badge, Button, Form, Modal } from 'react-bootstrap';
-import { CheckCircle2, Clock, Check, X, Trash2, Receipt, ExternalLink } from 'lucide-react';
+import {
+    CheckCircle2,
+    Clock,
+    Check,
+    X,
+    Trash2,
+    Receipt,
+    ExternalLink,
+    ListChecks,
+} from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
 export default function MovimentiTable({
@@ -10,8 +19,37 @@ export default function MovimentiTable({
     ruoloAttivo,
 }) {
     const [filtroGruppoAdmin, setFiltroGruppoAdmin] = useState('tutti');
+    const [modalitaVerifica, setModalitaVerifica] = useState(false);
+    const [soloDaVerificare, setSoloDaVerificare] = useState(false);
+    const [aggiornamentoId, setAggiornamentoId] = useState(null);
     const [scontrinoAperto, setScontrinoAperto] = useState(null);
+
     const isAdmin = ruoloAttivo === 'admin';
+
+    const handleToggleVerifica = async (movimento) => {
+        if (!isAdmin || movimento.stato !== 'effettivo') return;
+
+        const nuovoStato = !movimento.verificato;
+        setAggiornamentoId(movimento.id);
+
+        const { error } = await supabase
+            .from('movimenti')
+            .update({ verificato: nuovoStato })
+            .eq('id', movimento.id);
+
+        setAggiornamentoId(null);
+
+        if (error) {
+            alert('Errore durante la verifica: ' + error.message);
+            return;
+        }
+
+        setMovimenti((prev) =>
+            prev.map((m) =>
+                m.id === movimento.id ? { ...m, verificato: nuovoStato } : m
+            )
+        );
+    };
 
     const handleConfermaPreventivo = async (idMovimento) => {
         const { error } = await supabase
@@ -49,22 +87,34 @@ export default function MovimentiTable({
             .eq('id', movimento.id);
 
         if (error) {
-            alert('Errore durante l\'eliminazione: ' + error.message);
+            alert("Errore durante l'eliminazione: " + error.message);
             return;
         }
 
         setMovimenti((prev) => prev.filter((m) => m.id !== movimento.id));
     };
 
+    const toggleModalitaVerifica = () => {
+        setModalitaVerifica((prev) => {
+            const prossimo = !prev;
+            if (!prossimo) setSoloDaVerificare(false);
+            return prossimo;
+        });
+    };
+
     const movimentiVisibili = movimenti
         .filter((m) => {
             if (!isAdmin) return m.gruppoId === ruoloAttivo;
-            if (filtroGruppoAdmin !== 'tutti') return m.gruppoId === filtroGruppoAdmin;
+            if (filtroGruppoAdmin !== 'tutti' && m.gruppoId !== filtroGruppoAdmin) {
+                return false;
+            }
+            if (modalitaVerifica && soloDaVerificare) {
+                return m.stato === 'effettivo' && !m.verificato;
+            }
             return true;
         })
         .sort((a, b) => new Date(b.data) - new Date(a.data));
 
-    // Helper per renderizzare i pulsanti azione sia su mobile che su desktop
     const renderAzioni = (m) => (
         <div className="d-inline-flex gap-1">
             {m.scontrinoUrl && (
@@ -101,7 +151,8 @@ export default function MovimentiTable({
                     </Button>
                 </>
             ) : (
-                isAdmin && (
+                isAdmin &&
+                !modalitaVerifica && (
                     <Button
                         size="sm"
                         variant="outline-danger"
@@ -119,95 +170,155 @@ export default function MovimentiTable({
     return (
         <>
             <Card className="border-0 shadow-sm">
-                <Card.Header className="bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <span className="fw-bold">Registro Movimenti & Preventivi</span>
+                <Card.Header className="bg-white py-3">
+                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span className="fw-bold">Registro Movimenti & Preventivi</span>
 
-                    {isAdmin && (
-                        <Form.Select
-                            size="sm"
-                            style={{ maxWidth: '220px' }}
-                            value={filtroGruppoAdmin}
-                            onChange={(e) => setFiltroGruppoAdmin(e.target.value)}
-                        >
-                            <option value="tutti">Tutti i gruppi</option>
-                            {gruppi.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                    Solo: {g.nome}
-                                </option>
-                            ))}
-                        </Form.Select>
+                        {isAdmin && (
+                            <div className="d-flex w-25 align-items-center gap-2">
+                                <Button
+                                    size="sm"
+                                    variant={modalitaVerifica ? 'primary' : 'outline-secondary'}
+                                    onClick={toggleModalitaVerifica}
+                                    className="d-inline-flex align-items-center gap-1"
+                                >
+                                    <ListChecks size={16} />
+                                    <span>{modalitaVerifica ? 'Fine verifica' : 'Verifica conti'}</span>
+                                </Button>
+
+                                <Form.Select
+                                    size="sm"
+                                    style={{ maxWidth: '190px' }}
+                                    value={filtroGruppoAdmin}
+                                    onChange={(e) => setFiltroGruppoAdmin(e.target.value)}
+                                >
+                                    <option value="tutti">Tutti i gruppi</option>
+                                    {gruppi.map((g) => (
+                                        <option key={g.id} value={g.id}>
+                                            Solo: {g.nome}
+                                        </option>
+                                    ))}
+                                </Form.Select>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Barra secondaria visibile solo durante la Modalità Verifica */}
+                    {isAdmin && modalitaVerifica && (
+                        <div className="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+                            <span className="small text-primary fw-medium">
+                                Spunta i movimenti effettivi già controllati
+                            </span>
+                            <Form.Check
+                                type="switch"
+                                id="switch-solo-da-verificare"
+                                label="Solo da verificare"
+                                className="small fw-semibold mb-0"
+                                checked={soloDaVerificare}
+                                onChange={(e) => setSoloDaVerificare(e.target.checked)}
+                            />
+                        </div>
                     )}
                 </Card.Header>
 
-                {/* VISTA MOBILE: Lista a Schede compatte (visibile solo sotto 768px) */}
-                <div className="d-md-none divide-y">
+                {/* VISTA MOBILE: Lista a Schede compatte (sotto 768px) */}
+                <div className="d-md-none">
                     {movimentiVisibili.length === 0 ? (
                         <div className="text-center text-muted py-4 px-3">
-                            Nessun movimento registrato.
+                            {modalitaVerifica && soloDaVerificare
+                                ? 'Tutti i movimenti filtrati risultano già verificati!'
+                                : 'Nessun movimento registrato.'}
                         </div>
                     ) : (
                         movimentiVisibili.map((m) => {
                             const nomeGruppo =
                                 gruppi.find((g) => g.id === m.gruppoId)?.nome || m.gruppoId;
                             const isPreventivo = m.stato === 'preventivo';
+                            const isVerificatoAdmin = isAdmin && !isPreventivo && m.verificato;
+
+                            let bgCard = 'bg-white';
+                            if (isPreventivo) bgCard = 'bg-warning bg-opacity-10';
+                            else if (isVerificatoAdmin) bgCard = 'bg-success bg-opacity-10';
 
                             return (
-                                <div
-                                    key={m.id}
-                                    className={`p-3 border-bottom ${isPreventivo ? 'bg-warning bg-opacity-10' : 'bg-white'
-                                        }`}
-                                >
-                                    {/* Riga 1: Descrizione + Importo */}
-                                    <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                        <div className="fw-semibold text-dark lh-sm">
-                                            {m.descrizione}
+                                <div key={m.id} className={`p-3 border-bottom ${bgCard}`}>
+                                    <div className="d-flex align-items-start gap-2">
+                                        {/* Checkbox verifica visibile solo in modalità verifica su movimenti effettivi */}
+                                        {isAdmin && modalitaVerifica && (
+                                            <div className="pt-1">
+                                                {!isPreventivo ? (
+                                                    <Form.Check
+                                                        type="checkbox"
+                                                        checked={!!m.verificato}
+                                                        disabled={aggiornamentoId === m.id}
+                                                        onChange={() => handleToggleVerifica(m)}
+                                                        aria-label={`Verifica ${m.descrizione}`}
+                                                        style={{ transform: 'scale(1.25)' }}
+                                                    />
+                                                ) : (
+                                                    <span style={{ display: 'inline-block', width: '16px' }} />
+                                                )}
+                                            </div>
+                                        )}
+
+                                        <div className="flex-grow-1">
+                                            {/* Riga 1: Descrizione + Importo */}
+                                            <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                <div className="fw-semibold text-dark lh-sm">
+                                                    {m.descrizione}
+                                                </div>
+                                                <div
+                                                    className={`fw-bold text-nowrap fs-6 ${m.tipo === 'entrata' ? 'text-success' : 'text-danger'
+                                                        }`}
+                                                >
+                                                    {m.tipo === 'entrata' ? '+' : '-'} € {m.importo.toFixed(2)}
+                                                </div>
+                                            </div>
+
+                                            {/* Riga 2: Badge */}
+                                            <div className="d-flex flex-wrap align-items-center gap-1 mb-2">
+                                                <span className="badge bg-secondary bg-opacity-10 text-secondary">
+                                                    {m.categoria}
+                                                </span>
+
+                                                {isAdmin && (
+                                                    <Badge bg="light" text="dark" className="border">
+                                                        {nomeGruppo}
+                                                    </Badge>
+                                                )}
+
+                                                {isPreventivo && (
+                                                    <Badge
+                                                        bg="warning"
+                                                        text="dark"
+                                                        className="d-inline-flex align-items-center gap-1"
+                                                    >
+                                                        <Clock size={11} /> Preventivo
+                                                    </Badge>
+                                                )}
+
+                                                {m.rimborsoA && !m.rimborsato && (
+                                                    <Badge bg="warning" text="dark">
+                                                        Rimborso: {m.rimborsoA}
+                                                    </Badge>
+                                                )}
+
+                                                {m.rimborsoA && m.rimborsato && (
+                                                    <Badge bg="light" text="muted" className="border">
+                                                        Rimborsato ({m.rimborsoA})
+                                                    </Badge>
+                                                )}
+                                            </div>
+
+                                            {/* Riga 3: Data / Autore + Azioni */}
+                                            <div className="d-flex justify-content-between align-items-center pt-1">
+                                                <small className="text-muted" style={{ fontSize: '0.75rem' }}>
+                                                    {m.data}
+                                                    {m.autoreNome ? ` • ${m.autoreNome}` : ''}
+                                                </small>
+                                                {renderAzioni(m)}
+                                            </div>
                                         </div>
-                                        <div
-                                            className={`fw-bold text-nowrap fs-6 ${m.tipo === 'entrata' ? 'text-success' : 'text-danger'
-                                                }`}
-                                        >
-                                            {m.tipo === 'entrata' ? '+' : '-'} € {m.importo.toFixed(2)}
-                                        </div>
-                                    </div>
-
-                                    {/* Riga 2: Badge Categoria, Gruppo, Stato, Rimborso */}
-                                    <div className="d-flex flex-wrap align-items-center gap-1 mb-2">
-                                        <span className="badge bg-secondary bg-opacity-10 text-secondary">
-                                            {m.categoria}
-                                        </span>
-
-                                        {isAdmin && (
-                                            <Badge bg="light" text="dark" className="border">
-                                                {nomeGruppo}
-                                            </Badge>
-                                        )}
-
-                                        {isPreventivo && (
-                                            <Badge bg="warning" text="dark" className="d-inline-flex align-items-center gap-1">
-                                                <Clock size={11} /> Preventivo
-                                            </Badge>
-                                        )}
-
-                                        {m.rimborsoA && !m.rimborsato && (
-                                            <Badge bg="warning" text="dark">
-                                                Rimborso: {m.rimborsoA}
-                                            </Badge>
-                                        )}
-
-                                        {m.rimborsoA && m.rimborsato && (
-                                            <Badge bg="light" text="muted" className="border">
-                                                Rimborsato ({m.rimborsoA})
-                                            </Badge>
-                                        )}
-                                    </div>
-
-                                    {/* Riga 3: Data / Autore + Tasti Azione */}
-                                    <div className="d-flex justify-content-between align-items-center pt-1">
-                                        <small className="text-muted" style={{ fontSize: '0.75rem' }}>
-                                            {m.data}
-                                            {m.autoreNome ? ` • ${m.autoreNome}` : ''}
-                                        </small>
-                                        {renderAzioni(m)}
                                     </div>
                                 </div>
                             );
@@ -215,11 +326,16 @@ export default function MovimentiTable({
                     )}
                 </div>
 
-                {/* VISTA DESKTOP / TABLET: Tabella classica (visibile da 768px in su) */}
+                {/* VISTA DESKTOP / TABLET: Tabella classica (da 768px in su) */}
                 <div className="d-none d-md-block">
                     <Table responsive hover className="mb-0 align-middle">
                         <thead className="table-light small text-uppercase">
                             <tr>
+                                {isAdmin && modalitaVerifica && (
+                                    <th style={{ width: '42px' }} className="text-center">
+                                        Ok
+                                    </th>
+                                )}
                                 {isAdmin && <th>Data</th>}
                                 {isAdmin && <th>Gruppo</th>}
                                 <th>Descrizione</th>
@@ -232,19 +348,44 @@ export default function MovimentiTable({
                         <tbody>
                             {movimentiVisibili.length === 0 ? (
                                 <tr>
-                                    <td colSpan={isAdmin ? 7 : 4} className="text-center text-muted py-4">
-                                        Nessun movimento registrato.
+                                    <td
+                                        colSpan={isAdmin ? (modalitaVerifica ? 8 : 7) : 4}
+                                        className="text-center text-muted py-4"
+                                    >
+                                        {modalitaVerifica && soloDaVerificare
+                                            ? 'Tutti i movimenti filtrati risultano già verificati!'
+                                            : 'Nessun movimento registrato.'}
                                     </td>
                                 </tr>
                             ) : (
                                 movimentiVisibili.map((m) => {
                                     const nomeGruppo =
                                         gruppi.find((g) => g.id === m.gruppoId)?.nome || m.gruppoId;
+                                    const isPreventivo = m.stato === 'preventivo';
+                                    const isVerificatoAdmin = isAdmin && !isPreventivo && m.verificato;
+
+                                    let rowClass = '';
+                                    if (isPreventivo) rowClass = 'table-warning';
+                                    else if (isVerificatoAdmin) rowClass = 'table-success';
+
                                     return (
-                                        <tr
-                                            key={m.id}
-                                            className={m.stato === 'preventivo' ? 'table-warning' : ''}
-                                        >
+                                        <tr key={m.id} className={rowClass}>
+                                            {isAdmin && modalitaVerifica && (
+                                                <td className="text-center">
+                                                    {!isPreventivo ? (
+                                                        <Form.Check
+                                                            type="checkbox"
+                                                            checked={!!m.verificato}
+                                                            disabled={aggiornamentoId === m.id}
+                                                            onChange={() => handleToggleVerifica(m)}
+                                                            aria-label={`Verifica ${m.descrizione}`}
+                                                        />
+                                                    ) : (
+                                                        <span className="text-muted small">—</span>
+                                                    )}
+                                                </td>
+                                            )}
+
                                             {isAdmin && <td className="small text-muted">{m.data}</td>}
 
                                             {isAdmin && (
@@ -259,7 +400,10 @@ export default function MovimentiTable({
                                                 <div>{m.descrizione}</div>
                                                 <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
                                                     {m.autoreNome && (
-                                                        <span className="text-muted small" style={{ fontSize: '0.75rem' }}>
+                                                        <span
+                                                            className="text-muted small"
+                                                            style={{ fontSize: '0.75rem' }}
+                                                        >
                                                             Inserito da: {m.autoreNome}
                                                         </span>
                                                     )}
@@ -269,7 +413,12 @@ export default function MovimentiTable({
                                                         </Badge>
                                                     )}
                                                     {m.rimborsoA && m.rimborsato && (
-                                                        <Badge bg="light" text="muted" className="border" style={{ fontSize: '0.7rem' }}>
+                                                        <Badge
+                                                            bg="light"
+                                                            text="muted"
+                                                            className="border"
+                                                            style={{ fontSize: '0.7rem' }}
+                                                        >
                                                             Rimborsato a: {m.rimborsoA}
                                                         </Badge>
                                                     )}
@@ -285,11 +434,18 @@ export default function MovimentiTable({
                                             {isAdmin && (
                                                 <td>
                                                     {m.stato === 'effettivo' ? (
-                                                        <Badge bg="success" className="d-inline-flex align-items-center gap-1">
+                                                        <Badge
+                                                            bg="success"
+                                                            className="d-inline-flex align-items-center gap-1"
+                                                        >
                                                             <CheckCircle2 size={12} /> Effettivo
                                                         </Badge>
                                                     ) : (
-                                                        <Badge bg="warning" text="dark" className="d-inline-flex align-items-center gap-1">
+                                                        <Badge
+                                                            bg="warning"
+                                                            text="dark"
+                                                            className="d-inline-flex align-items-center gap-1"
+                                                        >
                                                             <Clock size={12} /> Preventivo
                                                         </Badge>
                                                     )}
@@ -338,7 +494,9 @@ export default function MovimentiTable({
                 <Modal.Footer className="justify-content-between">
                     <span className="small text-muted">
                         Data: {scontrinoAperto?.data}
-                        {scontrinoAperto?.autoreNome ? ` • Inserito da ${scontrinoAperto.autoreNome}` : ''}
+                        {scontrinoAperto?.autoreNome
+                            ? ` • Inserito da ${scontrinoAperto.autoreNome}`
+                            : ''}
                     </span>
                     <div className="d-flex gap-2">
                         <Button
@@ -351,7 +509,11 @@ export default function MovimentiTable({
                         >
                             <ExternalLink size={14} /> Apri originale
                         </Button>
-                        <Button variant="secondary" size="sm" onClick={() => setScontrinoAperto(null)}>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setScontrinoAperto(null)}
+                        >
                             Chiudi
                         </Button>
                     </div>

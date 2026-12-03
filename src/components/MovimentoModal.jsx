@@ -143,6 +143,7 @@ export default function MovimentoModal({
                     rimborsoA: inserito.rimborso_a,
                     rimborsato: inserito.rimborsato,
                     scontrinoUrl: inserito.scontrino_url,
+                    verificato: false,
                 },
                 ...prev,
             ]);

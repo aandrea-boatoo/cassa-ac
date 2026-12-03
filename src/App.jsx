@@ -94,6 +94,7 @@ export default function App() {
         rimborsoA: m.rimborso_a,
         rimborsato: m.rimborsato,
         scontrinoUrl: m.scontrino_url,
+        verificato: Boolean(m.verificato),
       }));
 
       setGruppi(gruppiFormattati);
