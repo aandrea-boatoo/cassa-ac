@@ -225,7 +225,11 @@ export default function App() {
               {ruoloAttivo === 'admin' ? (
                 <AdminDashboard gruppiConStats={gruppiConStats} />
               ) : (
-                <EducatoreView gruppo={gruppoAttivo} setGruppi={setGruppi} />
+                <EducatoreView
+                  gruppo={gruppi.find((g) => g.id === ruoloAttivo)}
+                  movimentiGruppo={movimenti.filter((m) => m.gruppoId === ruoloAttivo)}
+                  setGruppi={setGruppi}
+                />
               )}
 
               <RimborsiTable

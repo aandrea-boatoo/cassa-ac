@@ -1,136 +1,130 @@
-import { Row, Col, Card, Badge, Button, ProgressBar } from 'react-bootstrap';
-import { TrendingUp, TrendingDown, Target } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
+import { useState } from 'react';
+import { Row, Col, Card, ProgressBar, Button } from 'react-bootstrap';
+import { Target, Edit3, PlusCircle } from 'lucide-react';
+import GoalModal from './GoalModal';
 
-export default function EducatoreView({ gruppo, setGruppi }) {
+export default function EducatoreView({ gruppo, movimentiGruppo, setGruppi }) {
+    const [showGoalModal, setShowGoalModal] = useState(false);
+
     if (!gruppo) return null;
 
-    const handleAggiornaGoal = async () => {
-        const nuovoTitolo = window.prompt(
-            'Titolo obiettivo raccolta fondi:',
-            gruppo.goalTitolo || 'Autofinanziamento Attività'
-        );
-        if (nuovoTitolo === null) return;
+    // Calcola il saldo effettivo e quello previsto
+    const movimentiEffettivi = movimentiGruppo.filter((m) => m.stato === 'effettivo');
+    const preventivi = movimentiGruppo.filter((m) => m.stato === 'preventivo');
 
-        const nuovoTarget = window.prompt(
-            'Importo obiettivo da raggiungere (€):',
-            gruppo.goalTarget || '500'
-        );
-        if (nuovoTarget === null || isNaN(Number(nuovoTarget))) return;
+    const saldoEffettivo = movimentiEffettivi.reduce(
+        (acc, m) => (m.tipo === 'entrata' ? acc + m.importo : acc - m.importo),
+        0
+    );
 
-        const targetNumerico = Number(nuovoTarget);
+    const deltaPreventivi = preventivi.reduce(
+        (acc, m) => (m.tipo === 'entrata' ? acc + m.importo : acc - m.importo),
+        0
+    );
 
-        const { error } = await supabase
-            .from('gruppi')
-            .update({ goal_titolo: nuovoTitolo, goal_target: targetNumerico })
-            .eq('id', gruppo.id);
+    const saldoPrevisto = saldoEffettivo + deltaPreventivi;
 
-        if (error) {
-            alert('Errore aggiornamento goal: ' + error.message);
-            return;
-        }
-
-        setGruppi((prev) =>
-            prev.map((g) =>
-                g.id === gruppo.id
-                    ? { ...g, goalTitolo: nuovoTitolo, goalTarget: targetNumerico }
-                    : g
-            )
-        );
-    };
-
-    const percentualeGoal =
-        gruppo.goalTarget > 0
-            ? Math.min(100, (gruppo.raccoltoGoal / gruppo.goalTarget) * 100)
-            : 0;
+    const target = Number(gruppo.goal_target || 0);
+    const hasGoalAttivo = target > 0;
+    const percentuale = hasGoalAttivo
+        ? Math.min(100, Math.max(0, Math.round((saldoEffettivo / target) * 100)))
+        : 0;
 
     return (
-        <Row className="g-3 mb-4">
-            <Col md={6}>
-                <Card className="border-0 shadow-sm h-100">
-                    <Card.Body>
-                        <div className="d-flex justify-content-between">
-                            <span className="text-muted small fw-semibold text-uppercase">
-                                Saldo Disponibile Gruppo
-                            </span>
-                            <Badge bg="secondary">
-                                Budget iniziale: € {gruppo.budgetIniziale}
-                            </Badge>
-                        </div>
+        <>
+            <Row className="g-3 mb-4">
+                {/* Card Saldo Gruppo (a tutta larghezza se non c'è un goal attivo) */}
+                <Col md={hasGoalAttivo ? 6 : 12}>
+                    <Card className="border-0 shadow-sm h-100">
+                        <Card.Body className="d-flex flex-column justify-content-between">
+                            <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <div className="text-muted small text-uppercase fw-semibold">
+                                        Saldo Attuale — {gruppo.nome}
+                                    </div>
+                                    <h2
+                                        className={`fw-bold my-1 ${saldoEffettivo >= 0 ? 'text-success' : 'text-danger'
+                                            }`}
+                                    >
+                                        € {saldoEffettivo.toFixed(2)}
+                                    </h2>
+                                </div>
 
-                        <div className="display-5 fw-bold text-primary my-2">
-                            € {gruppo.saldoAttuale.toFixed(2)}
-                        </div>
-
-                        <div className="d-flex gap-3 small">
-                            <span className="text-success d-flex align-items-center gap-1">
-                                <TrendingUp size={16} /> Entrate: € {gruppo.entrateEffettive.toFixed(2)}
-                            </span>
-                            <span className="text-danger d-flex align-items-center gap-1">
-                                <TrendingDown size={16} /> Uscite: € {gruppo.usciteEffettive.toFixed(2)}
-                            </span>
-                        </div>
-
-                        {gruppo.preventiviUscita > 0 && (
-                            <div className="mt-2 pt-2 border-top small text-warning fw-semibold">
-                                Hai € {gruppo.preventiviUscita.toFixed(2)} di preventivi in attesa
-                                (Saldo stimato: € {gruppo.saldoPrevisionale.toFixed(2)})
-                            </div>
-                        )}
-                    </Card.Body>
-                </Card>
-            </Col>
-
-            <Col md={6}>
-                <Card className="border-0 shadow-sm h-100">
-                    <Card.Body className="d-flex flex-column justify-content-between">
-                        <div>
-                            <div className="d-flex justify-content-between align-items-center mb-2">
-                                <span className="text-muted small fw-semibold text-uppercase d-flex align-items-center gap-1">
-                                    <Target size={16} className="text-success" /> Obiettivo Raccolta Fondi
-                                </span>
-                                <Button
-                                    variant="outline-secondary"
-                                    size="sm"
-                                    onClick={handleAggiornaGoal}
-                                >
-                                    Modifica Goal
-                                </Button>
+                                {!hasGoalAttivo && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline-primary"
+                                        onClick={() => setShowGoalModal(true)}
+                                        className="d-inline-flex align-items-center gap-1 text-nowrap"
+                                    >
+                                        <PlusCircle size={15} />
+                                        <span>Avvia raccolta fondi</span>
+                                    </Button>
+                                )}
                             </div>
 
-                            {gruppo.goalTarget > 0 ? (
-                                <>
-                                    <h5 className="fw-bold mb-1">{gruppo.goalTitolo}</h5>
-                                    <div className="d-flex justify-content-between small mb-1">
+                            {preventivi.length > 0 && (
+                                <div className="small text-muted pt-2 border-top">
+                                    Saldo previsto (inclusi {preventivi.length} preventivi):{' '}
+                                    <strong className={saldoPrevisto >= 0 ? 'text-dark' : 'text-danger'}>
+                                        € {saldoPrevisto.toFixed(2)}
+                                    </strong>
+                                </div>
+                            )}
+                        </Card.Body>
+                    </Card>
+                </Col>
+
+                {/* Card Obiettivo Raccolta Fondi (visibile solo se avviato) */}
+                {hasGoalAttivo && (
+                    <Col md={6}>
+                        <Card className="border-0 shadow-sm h-100">
+                            <Card.Body className="d-flex flex-column justify-content-between">
+                                <div>
+                                    <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                        <div className="d-flex align-items-center gap-2">
+                                            <Target size={18} className="text-primary flex-shrink-0" />
+                                            <span className="fw-bold">{gruppo.goal_title}</span>
+                                        </div>
+                                        <Button
+                                            size="sm"
+                                            variant="light"
+                                            onClick={() => setShowGoalModal(true)}
+                                            className="border d-inline-flex align-items-center gap-1 py-0 px-2"
+                                            title="Modifica o chiudi obiettivo"
+                                        >
+                                            <Edit3 size={13} />
+                                            <span className="small">Modifica</span>
+                                        </Button>
+                                    </div>
+
+                                    <div className="d-flex justify-content-between small text-muted mb-1">
                                         <span>
-                                            Raccolti: <strong>€ {gruppo.raccoltoGoal.toFixed(2)}</strong>
+                                            Raccolti: <strong>€ {Math.max(0, saldoEffettivo).toFixed(2)}</strong>
                                         </span>
                                         <span>
-                                            Target: <strong>€ {gruppo.goalTarget.toFixed(2)}</strong>
+                                            Obiettivo: <strong>€ {target.toFixed(2)}</strong> ({percentuale}%)
                                         </span>
                                     </div>
-                                    <ProgressBar
-                                        now={percentualeGoal}
-                                        variant="success"
-                                        animated
-                                        style={{ height: '14px' }}
-                                    />
-                                </>
-                            ) : (
-                                <p className="text-muted small my-3">
-                                    Nessun obiettivo di raccolta fondi attivo. Clicca su "Modifica Goal" per
-                                    impostarne uno (es. vendita torte per il campo estivo).
-                                </p>
-                            )}
-                        </div>
 
-                        <div className="small text-muted mt-2">
-                            * I movimenti registrati con categoria "Autofinanziamento" alimentano
-                            automaticamente questa barra.
-                        </div>
-                    </Card.Body>
-                </Card>
-            </Col>
-        </Row>
+                                    <ProgressBar
+                                        now={percentuale}
+                                        variant={percentuale >= 100 ? 'success' : 'primary'}
+                                        style={{ height: '10px' }}
+                                    />
+                                </div>
+                            </Card.Body>
+                        </Card>
+                    </Col>
+                )}
+            </Row>
+
+            <GoalModal
+                show={showGoalModal}
+                onHide={() => setShowGoalModal(false)}
+                gruppo={gruppo}
+                setGruppi={setGruppi}
+            />
+        </>
     );
 }
