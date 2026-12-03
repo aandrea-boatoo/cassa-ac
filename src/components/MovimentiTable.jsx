@@ -175,7 +175,7 @@ export default function MovimentiTable({
                         <span className="fw-bold">Registro Movimenti & Preventivi</span>
 
                         {isAdmin && (
-                            <div className="d-flex w-25 align-items-center gap-2">
+                            <div className="d-flex w-md-25 align-items-center gap-2">
                                 <Button
                                     size="sm"
                                     variant={modalitaVerifica ? 'primary' : 'outline-secondary'}
