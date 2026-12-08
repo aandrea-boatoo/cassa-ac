@@ -165,7 +165,7 @@ export default function NoteBoard({ ruoloAttivo, autoreNome, gruppi = [] }) {
                             <Form.Control
                                 type="text"
                                 size="sm"
-                                placeholder="Scrivi un promemoria utile (es. Chiavi armadio, Resto da dare a Marco...)"
+                                placeholder="Scrivi un promemoria utile"
                                 value={testoNuovaNota}
                                 onChange={(e) => setTestoNuovaNota(e.target.value)}
                             />

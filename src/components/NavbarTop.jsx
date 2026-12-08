@@ -1,8 +1,11 @@
 import { Navbar, Container, Badge, Button } from 'react-bootstrap';
-import { Wallet, ShieldCheck, User, LogOut } from 'lucide-react';
+import { Wallet, ShieldCheck, User, LogOut, KeyRound } from 'lucide-react';
+import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import CambiaPasswordModal from './CambiaPasswordModal';
 
 export default function NavbarTop({ profilo }) {
+    const [showPasswordModal, setShowPasswordModal] = useState(false);
     const handleLogout = async () => {
         await supabase.auth.signOut();
     };
@@ -23,15 +26,23 @@ export default function NavbarTop({ profilo }) {
                     <span className="text-white small d-none d-sm-inline">
                         {formattaUtente(profilo?.email)}
                     </span>
-
+                    <Button
+                        size="sm"
+                        variant="outline-secondary"
+                        onClick={() => setShowPasswordModal(true)}
+                        title="Cambia password"
+                        aria-label="Cambia password"
+                        className="d-inline-flex align-items-center bg-dark gap-1"
+                    >
+                        <KeyRound size={15} />
+                        <span className="d-none d-sm-inline">Password</span>
+                    </Button>
                     {profilo?.ruolo === 'admin' ? (
                         <Badge bg="warning" text="dark" className="d-flex align-items-center gap-1 py-2">
                             <ShieldCheck size={14} /> Tesoriere Admin
                         </Badge>
                     ) : (
-                        <Badge bg="light" text="dark" className="d-flex align-items-center gap-1 py-2">
-                            <User size={14} /> Educatore
-                        </Badge>
+                        <></>
                     )}
 
                     <Button
@@ -46,6 +57,11 @@ export default function NavbarTop({ profilo }) {
                     </Button>
                 </div>
             </Container>
+            <CambiaPasswordModal
+                show={showPasswordModal}
+                onHide={() => setShowPasswordModal(false)}
+            />
         </Navbar>
+
     );
 }

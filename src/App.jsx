@@ -212,11 +212,6 @@ export default function App() {
                   <h2 className="fw-bold mb-0">
                     {ruoloAttivo === 'admin' ? 'Cruscotto Tesoreria AC' : gruppoAttivo?.nome}
                   </h2>
-                  <p className="text-muted mb-0 small">
-                    {ruoloAttivo === 'admin'
-                      ? 'Visione completa di cassa centrale, fondi gruppi e preventivi'
-                      : 'Gestione cassa di gruppo, spese e obiettivi di raccolta fondi'}
-                  </p>
                 </div>
 
                 <div className="d-flex flex-wrap gap-2">
