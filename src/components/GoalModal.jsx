@@ -1,32 +1,57 @@
 import { useState, useEffect } from 'react';
 import { Modal, Button, Form } from 'react-bootstrap';
-import { Target, Trash2 } from 'lucide-react';
+import { Target, Trash2, Trophy } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
-export default function GoalModal({ show, onHide, gruppo, setGruppi }) {
+export default function GoalModal({
+    show,
+    onHide,
+    gruppo,
+    setGruppi,
+    setMovimenti,
+    raccoltiAttuali = 0,
+}) {
     const [titolo, setTitolo] = useState('');
-    const [importoTarget, setImportoTarget] = useState('');
+    const [target, setTarget] = useState('');
     const [salvataggio, setSalvataggio] = useState(false);
 
-    const hasGoalAttivo = Number(gruppo?.goal_target || 0) > 0;
+    const targetEsistente = Number(gruppo?.goalTarget ?? gruppo?.goal_target ?? 0);
+    const isModifica = targetEsistente > 0;
 
     useEffect(() => {
         if (show && gruppo) {
-            setTitolo(gruppo.goal_title || '');
-            setImportoTarget(hasGoalAttivo ? String(gruppo.goal_target) : '');
+            setTitolo(gruppo.goalTitolo ?? gruppo.goal_titolo ?? '');
+            setTarget(targetEsistente > 0 ? String(targetEsistente) : '');
         }
-    }, [show, gruppo, hasGoalAttivo]);
+    }, [show, gruppo, targetEsistente]);
 
-    const handleSalva = async (e) => {
+    const scollegaMovimentiDelGruppo = async () => {
+        await supabase
+            .from('movimenti')
+            .update({ nel_goal: false })
+            .eq('gruppo_id', gruppo.id)
+            .eq('nel_goal', true);
+
+        if (setMovimenti) {
+            setMovimenti((prev) =>
+                prev.map((m) =>
+                    m.gruppoId === gruppo.id ? { ...m, inGoal: false } : m
+                )
+            );
+        }
+    };
+
+    // Salva o modifica l'obiettivo attivo
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        const targetNum = parseFloat(importoTarget);
+        const targetNum = parseFloat(target);
         if (!titolo.trim() || isNaN(targetNum) || targetNum <= 0) return;
 
         setSalvataggio(true);
         const { error } = await supabase
             .from('gruppi')
             .update({
-                goal_title: titolo.trim(),
+                goal_titolo: titolo.trim(),
                 goal_target: targetNum,
             })
             .eq('id', gruppo.id);
@@ -34,45 +59,109 @@ export default function GoalModal({ show, onHide, gruppo, setGruppi }) {
         setSalvataggio(false);
 
         if (error) {
-            alert("Errore durante il salvataggio dell'obiettivo: " + error.message);
+            alert('Errore durante il salvataggio: ' + error.message);
             return;
         }
 
         setGruppi((prev) =>
             prev.map((g) =>
                 g.id === gruppo.id
-                    ? { ...g, goal_title: titolo.trim(), goal_target: targetNum }
+                    ? { ...g, goalTitolo: titolo.trim(), goalTarget: targetNum }
                     : g
             )
         );
         onHide();
     };
 
-    const handleChiudiObiettivo = async () => {
-        const conferma = window.confirm(
-            'Vuoi chiudere e nascondere questa raccolta fondi? I movimenti registrati resteranno comunque in cassa.'
-        );
-        if (!conferma) return;
+    // Elimina completamente l'obiettivo come se non ci fosse mai stato
+    const handleEliminaCompletamente = async () => {
+        if (
+            !window.confirm(
+                'Vuoi eliminare definitivamente questo obiettivo? Sparirà completamente senza lasciare traccia.'
+            )
+        ) {
+            return;
+        }
 
         setSalvataggio(true);
         const { error } = await supabase
             .from('gruppi')
             .update({
-                goal_title: '',
-                goal_target: 0,
+                goal_titolo: null,
+                goal_target: null,
             })
             .eq('id', gruppo.id);
 
-        setSalvataggio(false);
-
         if (error) {
-            alert("Errore durante la chiusura dell'obiettivo: " + error.message);
+            setSalvataggio(false);
+            alert("Errore durante l'eliminazione: " + error.message);
             return;
         }
 
+        await scollegaMovimentiDelGruppo();
+        setSalvataggio(false);
+
         setGruppi((prev) =>
             prev.map((g) =>
-                g.id === gruppo.id ? { ...g, goal_title: '', goal_target: 0 } : g
+                g.id === gruppo.id ? { ...g, goalTitolo: null, goalTarget: 0 } : g
+            )
+        );
+        onHide();
+    };
+
+    // Archivia l'obiettivo tra quelli raggiunti
+    const handleSegnaRaggiunto = async () => {
+        if (
+            !window.confirm(
+                'Segnare questo obiettivo come raggiunto e archiviarlo nello storico del gruppo?'
+            )
+        ) {
+            return;
+        }
+
+        const storicoAttuale = Array.isArray(gruppo.goalRaggiunti)
+            ? gruppo.goalRaggiunti
+            : [];
+
+        const nuovoTraguardo = {
+            id: Date.now().toString(),
+            titolo: titolo.trim() || gruppo.goalTitolo || 'Obiettivo',
+            target: targetEsistente,
+            raccolti: Math.max(0, raccoltiAttuali),
+            dataRaggiungimento: new Date().toISOString().split('T')[0],
+        };
+
+        const nuovoStorico = [nuovoTraguardo, ...storicoAttuale];
+
+        setSalvataggio(true);
+        const { error } = await supabase
+            .from('gruppi')
+            .update({
+                goal_titolo: null,
+                goal_target: null,
+                goal_raggiunti: nuovoStorico,
+            })
+            .eq('id', gruppo.id);
+
+        if (error) {
+            setSalvataggio(false);
+            alert("Errore durante l'archiviazione: " + error.message);
+            return;
+        }
+
+        await scollegaMovimentiDelGruppo();
+        setSalvataggio(false);
+
+        setGruppi((prev) =>
+            prev.map((g) =>
+                g.id === gruppo.id
+                    ? {
+                        ...g,
+                        goalTitolo: null,
+                        goalTarget: 0,
+                        goalRaggiunti: nuovoStorico,
+                    }
+                    : g
             )
         );
         onHide();
@@ -80,32 +169,32 @@ export default function GoalModal({ show, onHide, gruppo, setGruppi }) {
 
     return (
         <Modal show={show} onHide={onHide} centered>
-            <Form onSubmit={handleSalva}>
+            <Form onSubmit={handleSubmit}>
                 <Modal.Header closeButton>
                     <Modal.Title className="fs-5 fw-bold d-flex align-items-center gap-2">
                         <Target size={20} className="text-primary" />
                         <span>
-                            {hasGoalAttivo ? 'Modifica Obiettivo Raccolta' : 'Avvia Raccolta Fondi'}
+                            {isModifica ? 'Gestisci Obiettivo' : 'Nuovo Obiettivo Raccolta Fondi'}
                         </span>
                     </Modal.Title>
                 </Modal.Header>
 
                 <Modal.Body>
                     <Form.Group className="mb-3">
-                        <Form.Label className="small fw-semibold">
-                            Nome dell'iniziativa / obiettivo
-                        </Form.Label>
+                        <Form.Label className="small fw-semibold">Titolo obiettivo</Form.Label>
                         <Form.Control
                             type="text"
-                            placeholder="Es. Campo Estivo, Mercatino di Natale, Vendita Torte..."
+                            placeholder="Es. Campo Estivo, Nuovi Giochi, Pellegrinaggio..."
                             required
                             value={titolo}
                             onChange={(e) => setTitolo(e.target.value)}
                         />
                     </Form.Group>
 
-                    <Form.Group className="mb-2">
-                        <Form.Label className="small fw-semibold">Cifra da raggiungere (€)</Form.Label>
+                    <Form.Group className="mb-3">
+                        <Form.Label className="small fw-semibold">
+                            Importo da raggiungere (€)
+                        </Form.Label>
                         <Form.Control
                             type="number"
                             inputMode="decimal"
@@ -113,40 +202,51 @@ export default function GoalModal({ show, onHide, gruppo, setGruppi }) {
                             min="1"
                             placeholder="Es. 300.00"
                             required
-                            value={importoTarget}
-                            onChange={(e) => setImportoTarget(e.target.value)}
+                            value={target}
+                            onChange={(e) => setTarget(e.target.value)}
                         />
-                        <Form.Text className="text-muted small">
-                            La barra di avanzamento si aggiornerà automaticamente in base al saldo attuale del gruppo.
-                        </Form.Text>
                     </Form.Group>
+
+                    {isModifica && (
+                        <div className="pt-3 mt-3 border-top d-flex flex-column gap-2">
+                            <Button
+                                type="button"
+                                variant="outline-success"
+                                size="sm"
+                                onClick={handleSegnaRaggiunto}
+                                disabled={salvataggio}
+                                className="d-inline-flex align-items-center justify-content-center gap-2"
+                            >
+                                <Trophy size={15} />
+                                <span>Segna come raggiunto</span>
+                            </Button>
+
+                            <Button
+                                type="button"
+                                variant="outline-danger"
+                                size="sm"
+                                onClick={handleEliminaCompletamente}
+                                disabled={salvataggio}
+                                className="d-inline-flex align-items-center justify-content-center gap-2"
+                            >
+                                <Trash2 size={15} />
+                                <span>Elimina obiettivo</span>
+                            </Button>
+                        </div>
+                    )}
                 </Modal.Body>
 
-                <Modal.Footer className="justify-content-between">
-                    {hasGoalAttivo ? (
-                        <Button
-                            type="button"
-                            variant="outline-danger"
-                            size="sm"
-                            disabled={salvataggio}
-                            onClick={handleChiudiObiettivo}
-                            className="d-inline-flex align-items-center gap-1"
-                        >
-                            <Trash2 size={15} />
-                            <span>Chiudi raccolta</span>
-                        </Button>
-                    ) : (
-                        <div />
-                    )}
-
-                    <div className="d-flex gap-2">
-                        <Button variant="secondary" onClick={onHide} disabled={salvataggio}>
-                            Annulla
-                        </Button>
-                        <Button variant="primary" type="submit" disabled={salvataggio}>
-                            {salvataggio ? 'Salvataggio...' : 'Salva obiettivo'}
-                        </Button>
-                    </div>
+                <Modal.Footer>
+                    <Button variant="secondary" onClick={onHide} disabled={salvataggio}>
+                        Annulla
+                    </Button>
+                    <Button variant="primary" type="submit" disabled={salvataggio}>
+                        {salvataggio
+                            ? 'Salvataggio...'
+                            : isModifica
+                                ? 'Salva'
+                                : 'Avvia obiettivo'}
+                    </Button>
                 </Modal.Footer>
             </Form>
         </Modal>

@@ -97,6 +97,7 @@ export default function App() {
           budgetIniziale: Number(g.budget_iniziale),
           goalTitolo: g.goal_titolo,
           goalTarget: Number(g.goal_target),
+          goalRaggiunti: Array.isArray(g.goal_raggiunti) ? g.goal_raggiunti : [],
         }))
         .sort((a, b) => (a.id === 'generale' ? -1 : b.id === 'generale' ? 1 : 0));
 
@@ -114,6 +115,7 @@ export default function App() {
         rimborsato: m.rimborsato,
         scontrinoUrl: m.scontrino_url,
         verificato: Boolean(m.verificato),
+        inGoal: Boolean(m.nel_goal),
       }));
 
       setGruppi(gruppiFormattati);
@@ -249,6 +251,7 @@ export default function App() {
                   gruppo={gruppi.find((g) => g.id === ruoloAttivo)}
                   movimentiGruppo={movimenti.filter((m) => m.gruppoId === ruoloAttivo)}
                   setGruppi={setGruppi}
+                  setMovimenti={setMovimenti}
                 />
               )}
 
