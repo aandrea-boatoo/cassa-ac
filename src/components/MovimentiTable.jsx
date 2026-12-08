@@ -9,7 +9,9 @@ import {
     Receipt,
     ExternalLink,
     ListChecks,
+    Edit3,
 } from 'lucide-react';
+import MovimentoModal from './MovimentoModal';
 import { supabase } from '../lib/supabaseClient';
 
 export default function MovimentiTable({
@@ -17,12 +19,14 @@ export default function MovimentiTable({
     setMovimenti,
     gruppi,
     ruoloAttivo,
+    listaProfili = [],
 }) {
     const [filtroGruppoAdmin, setFiltroGruppoAdmin] = useState('tutti');
     const [modalitaVerifica, setModalitaVerifica] = useState(false);
     const [soloDaVerificare, setSoloDaVerificare] = useState(false);
     const [aggiornamentoId, setAggiornamentoId] = useState(null);
     const [scontrinoAperto, setScontrinoAperto] = useState(null);
+    const [movimentoInModifica, setMovimentoInModifica] = useState(null);
 
     const isAdmin = ruoloAttivo === 'admin';
 
@@ -117,6 +121,17 @@ export default function MovimentiTable({
 
     const renderAzioni = (m) => (
         <div className="d-inline-flex gap-1">
+            {isAdmin && !modalitaVerifica && (
+                <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={() => setMovimentoInModifica(m)}
+                    title="Modifica movimento"
+                    aria-label="Modifica movimento"
+                >
+                    <Edit3 size={16} />
+                </Button>
+            )}
             {m.scontrinoUrl && (
                 <Button
                     size="sm"
@@ -180,7 +195,7 @@ export default function MovimentiTable({
                                     size="sm"
                                     variant={modalitaVerifica ? 'primary' : 'outline-secondary'}
                                     onClick={toggleModalitaVerifica}
-                                    className="d-inline-flex align-items-center gap-1"
+                                    className="d-inline-flex align-items-center gap-1 text-nowrap"
                                 >
                                     <ListChecks size={16} />
                                     <span>{modalitaVerifica ? 'Fine verifica' : 'Verifica conti'}</span>
@@ -519,6 +534,19 @@ export default function MovimentiTable({
                     </div>
                 </Modal.Footer>
             </Modal>
+
+            {/* Modale modifica movimento (solo Admin) */}
+            {isAdmin && (
+                <MovimentoModal
+                    show={Boolean(movimentoInModifica)}
+                    onHide={() => setMovimentoInModifica(null)}
+                    gruppi={gruppi}
+                    ruoloAttivo={ruoloAttivo}
+                    listaProfili={listaProfili}
+                    setMovimenti={setMovimenti}
+                    movimentoDaModificare={movimentoInModifica}
+                />
+            )}
         </>
     );
 }

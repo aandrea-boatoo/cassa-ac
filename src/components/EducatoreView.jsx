@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Row, Col, Card, ProgressBar, Button } from 'react-bootstrap';
 import { Target, Edit3, PlusCircle } from 'lucide-react';
 import GoalModal from './GoalModal';
@@ -6,29 +6,75 @@ import GoalModal from './GoalModal';
 export default function EducatoreView({ gruppo, movimentiGruppo, setGruppi }) {
     const [showGoalModal, setShowGoalModal] = useState(false);
 
+    const {
+        saldoEffettivo,
+        contantiInCassa,
+        anticipiInSospeso,
+        saldoPrevisto,
+        numeroPreventivi,
+        target,
+        hasGoalAttivo,
+        percentuale,
+    } = useMemo(() => {
+        if (!gruppo) {
+            return {
+                saldoEffettivo: 0,
+                contantiInCassa: 0,
+                anticipiInSospeso: 0,
+                saldoPrevisto: 0,
+                numeroPreventivi: 0,
+                target: 0,
+                hasGoalAttivo: false,
+                percentuale: 0,
+            };
+        }
+
+        const effettivi = movimentiGruppo.filter((m) => m.stato === 'effettivo');
+        const preventivi = movimentiGruppo.filter((m) => m.stato === 'preventivo');
+
+        // 1. Saldo contabile reale
+        const saldo = effettivi.reduce(
+            (acc, m) => (m.tipo === 'entrata' ? acc + m.importo : acc - m.importo),
+            0
+        );
+
+        // 2. Spese anticipate da educatori non ancora rimborsate
+        const anticipi = effettivi
+            .filter((m) => m.tipo === 'uscita' && m.rimborsoA && !m.rimborsato)
+            .reduce((acc, m) => acc + m.importo, 0);
+
+        // 3. Soldi fisicamente ancora presenti nella busta del gruppo
+        const contantiFisici = saldo + anticipi;
+
+        // 4. Saldo previsto includendo i preventivi
+        const deltaPreventivi = preventivi.reduce(
+            (acc, m) => (m.tipo === 'entrata' ? acc + m.importo : acc - m.importo),
+            0
+        );
+        const previsto = saldo + deltaPreventivi;
+
+        // 5. Calcolo obiettivo raccolta fondi
+        const goalTarget = Number(gruppo.goal_target || 0);
+        const goalAttivo = goalTarget > 0;
+        const perc = goalAttivo
+            ? Math.min(100, Math.max(0, Math.round((saldo / goalTarget) * 100)))
+            : 0;
+
+        return {
+            saldoEffettivo: saldo,
+            contantiInCassa: contantiFisici,
+            anticipiInSospeso: anticipi,
+            saldoPrevisto: previsto,
+            numeroPreventivi: preventivi.length,
+            target: goalTarget,
+            hasGoalAttivo: goalAttivo,
+            percentuale: perc,
+        };
+    }, [gruppo, movimentiGruppo]);
+
     if (!gruppo) return null;
 
-    // Calcola il saldo effettivo e quello previsto
-    const movimentiEffettivi = movimentiGruppo.filter((m) => m.stato === 'effettivo');
-    const preventivi = movimentiGruppo.filter((m) => m.stato === 'preventivo');
-
-    const saldoEffettivo = movimentiEffettivi.reduce(
-        (acc, m) => (m.tipo === 'entrata' ? acc + m.importo : acc - m.importo),
-        0
-    );
-
-    const deltaPreventivi = preventivi.reduce(
-        (acc, m) => (m.tipo === 'entrata' ? acc + m.importo : acc - m.importo),
-        0
-    );
-
-    const saldoPrevisto = saldoEffettivo + deltaPreventivi;
-
-    const target = Number(gruppo.goal_target || 0);
-    const hasGoalAttivo = target > 0;
-    const percentuale = hasGoalAttivo
-        ? Math.min(100, Math.max(0, Math.round((saldoEffettivo / target) * 100)))
-        : 0;
+    const mostraRigaSecondaria = anticipiInSospeso > 0 || numeroPreventivi > 0;
 
     return (
         <>
@@ -40,7 +86,7 @@ export default function EducatoreView({ gruppo, movimentiGruppo, setGruppi }) {
                             <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                                 <div>
                                     <div className="text-muted small text-uppercase fw-semibold">
-                                        Saldo Attuale — {gruppo.nome}
+                                        Saldo Contabile — {gruppo.nome}
                                     </div>
                                     <h2
                                         className={`fw-bold my-1 ${saldoEffettivo >= 0 ? 'text-success' : 'text-danger'
@@ -63,12 +109,25 @@ export default function EducatoreView({ gruppo, movimentiGruppo, setGruppi }) {
                                 )}
                             </div>
 
-                            {preventivi.length > 0 && (
-                                <div className="small text-muted pt-2 border-top">
-                                    Saldo previsto (inclusi {preventivi.length} preventivi):{' '}
-                                    <strong className={saldoPrevisto >= 0 ? 'text-dark' : 'text-danger'}>
-                                        € {saldoPrevisto.toFixed(2)}
-                                    </strong>
+                            {mostraRigaSecondaria && (
+                                <div className="d-flex flex-wrap gap-3 small text-muted pt-2 border-top">
+                                    {anticipiInSospeso > 0 && (
+                                        <span>
+                                            Contanti fisici in busta:{' '}
+                                            <strong className="text-primary">
+                                                € {contantiInCassa.toFixed(2)}
+                                            </strong>
+                                        </span>
+                                    )}
+
+                                    {numeroPreventivi > 0 && (
+                                        <span>
+                                            Saldo previsto ({numeroPreventivi} prev.):{' '}
+                                            <strong className={saldoPrevisto >= 0 ? 'text-dark' : 'text-danger'}>
+                                                € {saldoPrevisto.toFixed(2)}
+                                            </strong>
+                                        </span>
+                                    )}
                                 </div>
                             )}
                         </Card.Body>

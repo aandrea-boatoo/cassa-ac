@@ -11,6 +11,7 @@ import MovimentiTable from './components/MovimentiTable';
 import MovimentoModal from './components/MovimentoModal';
 import GirocontoModal from './components/GirocontoModal';
 import RimborsiTable from './components/RimborsiTable';
+import NoteBoard from './components/NoteBoard';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -242,7 +243,7 @@ export default function App() {
               </div>
 
               {ruoloAttivo === 'admin' ? (
-                <AdminDashboard gruppiConStats={gruppiConStats} />
+                <AdminDashboard gruppi={gruppi} movimenti={movimenti} />
               ) : (
                 <EducatoreView
                   gruppo={gruppi.find((g) => g.id === ruoloAttivo)}
@@ -263,6 +264,12 @@ export default function App() {
                 setMovimenti={setMovimenti}
                 gruppi={gruppi}
                 ruoloAttivo={ruoloAttivo}
+                listaProfili={listaProfili}
+              />
+              <NoteBoard
+                ruoloAttivo={ruoloAttivo}
+                autoreNome={profilo?.nome}
+                gruppi={gruppi}
               />
             </>
           )
