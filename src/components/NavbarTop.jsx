@@ -32,7 +32,7 @@ export default function NavbarTop({ profilo }) {
                         onClick={() => setShowPasswordModal(true)}
                         title="Cambia password"
                         aria-label="Cambia password"
-                        className="d-inline-flex align-items-center bg-dark gap-1"
+                        className="d-inline-flex align-items-center bg-primary-subtle gap-1"
                     >
                         <KeyRound size={15} />
                         <span className="d-none d-sm-inline">Password</span>
