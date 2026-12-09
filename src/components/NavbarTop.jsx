@@ -23,9 +23,6 @@ export default function NavbarTop({ profilo }) {
                 </Navbar.Brand>
 
                 <div className="d-flex align-items-center gap-3 ms-auto">
-                    <span className="text-white small d-none d-sm-inline">
-                        {formattaUtente(profilo?.email)}
-                    </span>
                     <Button
                         size="sm"
                         variant="outline-secondary"
@@ -39,10 +36,12 @@ export default function NavbarTop({ profilo }) {
                     </Button>
                     {profilo?.ruolo === 'admin' ? (
                         <Badge bg="warning" text="dark" className="d-flex align-items-center gap-1 py-2">
-                            <ShieldCheck size={14} /> Tesoriere Admin
+                            <ShieldCheck size={14} /> {formattaUtente(profilo?.email)}
                         </Badge>
                     ) : (
-                        <></>
+                        <Badge bg="white" text="dark" className="d-flex align-items-center gap-1 py-2">
+                            <User size={14} /> {formattaUtente(profilo?.email)}
+                        </Badge>
                     )}
 
                     <Button
